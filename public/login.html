@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Login</title>
+</head>
+<body>
+  <h2>Iniciar sesión</h2>
+  <input id="usuario" placeholder="Usuario" />
+  <input id="clave" type="password" placeholder="Contraseña" />
+  <button onclick="login()">Ingresar</button>
+  <p id="error" style="color:red;"></p>
+
+  <script>
+    async function login() {
+      const usuario = document.getElementById('usuario').value;
+      const clave = document.getElementById('clave').value;
+
+      const res = await fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, clave })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('rol', data.rol);
+        window.location.href = '/productos.html';
+      } else {
+        document.getElementById('error').innerText = await res.text();
+      }
+    }
+  </script>
+</body>
+</html>

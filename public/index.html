@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gestión de Productos</title>
+  <style>
+    /* ... estilos previos ... */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0 20px;
+    }
+    /* Botones y layout */
+    #barra-formulario {
+      position: sticky;
+      top: 0;
+      background: white;
+      padding: 10px;
+      border-bottom: 2px solid #ccc;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #barra-formulario > div {
+      display: flex;
+      align-items: center;
+    }
+    #barra-formulario button {
+      margin-left: 10px;
+      padding: 5px 10px;
+    }
+    /* Login styles */
+    #loginContainer {
+      max-width: 320px;
+      margin: 100px auto;
+      padding: 20px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background: #f9f9f9;
+      box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+    }
+    #loginContainer h2 {
+      margin-top: 0;
+      text-align: center;
+    }
+    #loginContainer form label {
+      display: block;
+      margin-bottom: 10px;
+    }
+    #errorLogin {
+      color: red;
+      text-align: center;
+      display: none;
+    }
+    /* Modal para cambiar contraseña */
+    #modalCambioClave {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+    }
+    #modalCambioClave .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 300px;
+      width: 100%;
+      box-shadow: 0 0 10px rgba(0,0,0,0.3);
+    }
+    #modalCambioClave label {
+      display: block;
+      margin-top: 10px;
+    }
+    #modalCambioClave button {
+      margin-top: 15px;
+    }
+    #barra-usuario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  background: #f0f0f0;
+  border-bottom: 2px solid #ccc;
+}
+
+#barra-formulario {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px 20px;
+  border-bottom: 2px solid #ccc;
+  z-index: 1000;
+}
+
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <div id="loginContainer">
+    <h2>Login</h2>
+    <form id="loginForm">
+      <label>Usuario:<br />
+        <input type="text" name="usuario" required />
+      </label>
+      <label>Contraseña:<br />
+        <input type="password" name="password" required />
+      </label>
+      <button type="submit">Ingresar</button>
+    </form>
+    <p id="errorLogin"></p>
+  </div>
+
+  <!-- CONTENIDO DE LA APP (oculto hasta login) -->
+  <div id="appContent" style="display:none;">
+
+    <div id="barra-usuario">
+  <h2>Gestión de Productos</h2>
+  <div>
+    <button id="btnCambiarClave">Cambiar Contraseña</button>
+    <button id="btnSalir">Salir</button>
+  </div>
+</div>
+<div id="barra-formulario">
+  <form id="formCrear">
+    <h3 id="formTitulo">Agregar Producto</h3>
+    <input placeholder="Nombre" name="nombre" required />
+    <input placeholder="Descripción" name="descripcion" required />
+    <input placeholder="Precio" name="precio" type="number" step="0.01" required />
+    <input type="hidden" name="id" />
+    <br />
+    <label><input type="radio" name="tipoImagen" value="url" checked /> URL imagen</label>
+    <label><input type="radio" name="tipoImagen" value="file" /> Subir imagen</label>
+    <br />
+    <input id="inputUrl" placeholder="URL de imagen" name="imagenUrl" />
+    <input id="inputFile" type="file" name="imagenFile" accept="image/*" style="display: none;" />
+    <br />
+    <button type="submit">Guardar</button>
+    <button type="button" id="cancelarEdicion" style="display:none;">Cancelar</button>
+  </form>
+
+  <form id="formBuscar" style="margin-top: 10px;">
+    <input type="text" id="busquedaInput" placeholder="Buscar por nombre..." />
+    <button type="submit">Buscar</button>
+    <button type="button" id="btnMostrarTodos">Mostrar todos</button>
+  </form>
+</div>
+
+
+    <h1>Lista de Productos</h1>
+    <div id="productos"></div>
+  </div>
+
+  <!-- Modal cambiar contraseña -->
+  <div id="modalCambioClave">
+    <div class="modal-content">
+      <h3>Cambiar Contraseña</h3>
+      <form id="formCambioClave">
+        <label>
+          Contraseña Actual:<br />
+          <input type="password" name="actual" required />
+        </label>
+        <label>
+          Nueva Contraseña:<br />
+          <input type="password" name="nueva" required />
+        </label>
+        <button type="submit">Cambiar</button>
+        <button type="button" id="btnCerrarModal">Cancelar</button>
+      </form>
+      <p id="msgCambioClave" style="color:red;"></p>
+    </div>
+  </div>
+
+  <script>
+    const URL = 'http://localhost:3001/productos';
+
+    let AUTH = '';
+    let USUARIO = '';
+
+    // Elementos DOM
+    const loginForm = document.getElementById('loginForm');
+    const errorLogin = document.getElementById('errorLogin');
+    const loginContainer = document.getElementById('loginContainer');
+    const appContent = document.getElementById('appContent');
+
+    const btnSalir = document.getElementById('btnSalir');
+    const btnCambiarClave = document.getElementById('btnCambiarClave');
+
+    const modalCambioClave = document.getElementById('modalCambioClave');
+    const formCambioClave = document.getElementById('formCambioClave');
+    const btnCerrarModal = document.getElementById('btnCerrarModal');
+    const msgCambioClave = document.getElementById('msgCambioClave');
+
+    loginForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const usuario = loginForm.usuario.value.trim();
+      const password = loginForm.password.value;
+
+      if (!usuario || !password) {
+        errorLogin.textContent = '❌ Debes ingresar usuario y contraseña';
+        errorLogin.style.display = 'block';
+        return;
+      }
+
+      AUTH = 'Basic ' + btoa(`${usuario}:${password}`);
+      USUARIO = usuario;
+
+      // Ocultar login, mostrar app
+      loginContainer.style.display = 'none';
+      appContent.style.display = 'block';
+
+      cargarProductos();
+    });
+
+    btnSalir.addEventListener('click', () => {
+      // Limpiar credenciales
+      AUTH = '';
+      USUARIO = '';
+      // Mostrar login, ocultar app
+      loginContainer.style.display = 'block';
+      appContent.style.display = 'none';
+      loginForm.reset();
+    });
+
+    btnCambiarClave.addEventListener('click', () => {
+      msgCambioClave.textContent = '';
+      formCambioClave.reset();
+      modalCambioClave.style.display = 'flex';
+    });
+
+    btnCerrarModal.addEventListener('click', () => {
+      modalCambioClave.style.display = 'none';
+    });
+
+    formCambioClave.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msgCambioClave.textContent = '';
+
+      const actual = formCambioClave.actual.value;
+      const nueva = formCambioClave.nueva.value;
+
+      if (!actual || !nueva) {
+        msgCambioClave.textContent = '❌ Completa ambos campos';
+        return;
+      }
+
+      // Aquí debes hacer la petición al backend para cambiar la contraseña,
+      // Ejemplo asumiendo un endpoint POST /usuarios/cambiar-clave
+
+      try {
+        const res = await fetch('http://localhost:3001/usuarios/cambiar-clave', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': AUTH
+          },
+          body: JSON.stringify({
+            usuario: USUARIO,
+            claveActual: actual,
+            claveNueva: nueva
+          })
+        });
+
+        if (res.ok) {
+          alert('✅ Contraseña cambiada con éxito, debes iniciar sesión de nuevo');
+          modalCambioClave.style.display = 'none';
+          btnSalir.click(); // forzar logout
+        } else if (res.status === 401) {
+          msgCambioClave.textContent = '❌ Contraseña actual incorrecta';
+        } else {
+          msgCambioClave.textContent = '❌ Error cambiando contraseña';
+        }
+      } catch (error) {
+        msgCambioClave.textContent = '❌ Error de conexión';
+      }
+    });
+
+    const mostrarProductos = (productos) => {
+      const contenedor = document.getElementById('productos');
+      contenedor.innerHTML = '';
+      productos.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'producto' + (p.agotado ? ' agotado' : '');
+        div.innerHTML = `
+          <h3>${p.nombre}</h3>
+          <img src="${p.imagen}" alt="${p.nombre}" />
+          <p>${p.descripcion}</p>
+          <p><strong>Precio:</strong> $${p.precio}</p>
+          <p><strong>Estado:</strong> ${p.agotado ? 'Agotado' : 'Disponible'}</p>
+          <button onclick="marcarAgotado('${p.id}', ${!p.agotado})">
+            ${p.agotado ? 'Marcar como Disponible' : 'Marcar como Agotado'}
+          </button>
+          <button onclick="editarProducto('${p.id}')">Editar</button>
+          ${USUARIO === 'admin' ? `<button onclick="eliminarProducto('${p.id}')">Eliminar</button>` : ''}
+        `;
+        contenedor.appendChild(div);
+      });
+    };
+
+    const cargarProductos = async () => {
+      const res = await fetch(URL, {
+        headers: { Authorization: AUTH }
+      });
+      if (res.status === 401) {
+        alert('❌ Usuario o contraseña incorrectos');
+        loginContainer.style.display = 'block';
+        appContent.style.display = 'none';
+        return;
+      }
+      const data = await res.json();
+      mostrarProductos(data);
+    };
+
+    // Las demás funciones (marcarAgotado, eliminarProducto, editarProducto, etc)
+    // igual que antes, puedes copiar las que ya tienes en tu código original
+
+    // ...
+
+  </script>
+
+</body>
+</html>
